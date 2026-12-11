@@ -156,6 +156,20 @@
   .topmsg.ok { color:var(--accent); }
   .topmsg.err { color:var(--error); }
 
+  /* Lock panel + countdown */
+  .lockpanel { margin-top:16px; padding:18px 14px; border-radius:16px; background:var(--status); border:1px solid var(--border); }
+  .lockpanel .lock-icon { font-size:2rem; }
+  .lockpanel .lock-title { margin-top:6px; font-weight:700; }
+  .lockpanel .lock-count { margin-top:8px; font-size:2rem; font-weight:800; letter-spacing:.04em; font-variant-numeric:tabular-nums; color:var(--primary); }
+  .lockpanel .lock-sub { margin-top:6px; color:var(--muted); font-size:.85rem; }
+  .closenote { margin-top:10px; font-size:.85rem; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .row input[type=datetime-local] { padding:8px 10px; border-radius:8px; border:1px solid var(--border); background:var(--status); color:var(--text); font-size:.9rem; max-width:62%; min-width:0; }
+
+  details.guide { background:var(--status); border:1px solid var(--border); border-radius:12px; padding:10px 12px; margin:10px 0; font-size:.88rem; line-height:1.45; }
+  details.guide summary { cursor:pointer; font-weight:700; }
+  details.guide ol { margin:8px 0 0 18px; padding:0; }
+  details.guide li { margin:7px 0; }
+
   /* Event code screen */
   .gate-card { max-width:360px; margin:12vh auto 0; padding:28px 24px; text-align:center; }
   #gateErr { font-size:.9rem; min-height:1.2em; margin-top:8px; color:var(--error); font-weight:600; }
@@ -180,7 +194,13 @@
 
   <button id="camBtn" class="btn-main" type="button">📷 Take Photo</button>
   <button id="galBtn" class="btn-main btn-secondary" type="button">🖼️ Upload from Gallery</button>
-  <div id="paused" class="hidden"></div>
+  <div id="lockPanel" class="lockpanel hidden">
+    <div class="lock-icon" id="lockIcon">🔒</div>
+    <div class="lock-title" id="lockTitle"></div>
+    <div class="lock-count hidden" id="lockCount"></div>
+    <div class="lock-sub hidden" id="lockSub"></div>
+  </div>
+  <div id="closeNote" class="closenote hidden"></div>
 
   <button id="myBtn" class="btn-link" type="button">🗂️ My uploads (<span id="myCount">0</span>)</button>
 
@@ -228,7 +248,7 @@
 <div id="myOverlay" class="overlay hidden">
   <div class="sheet">
     <h3>My uploads</h3>
-    <p class="note">Photos you uploaded from this phone, with the event border. Tap one to enlarge.</p>
+    <p class="note">Photos you uploaded from this phone, with the event border. Tap one to enlarge or save it.</p>
     <p class="note hidden" id="myNotice"></p>
     <div class="grid" id="myGrid"></div>
   </div>
@@ -299,6 +319,16 @@
     <h3>Admin settings</h3>
     <div id="aTop" class="topmsg"></div>
     <div id="aWarn" class="warn hidden"></div>
+    <details class="guide"><summary>📖 Quick guide (tap to read)</summary>
+      <ol>
+        <li><b>Change a setting</b>, then press <b>Save settings</b> at the bottom. Guests get the change within about a minute.</li>
+        <li><b>Review photos</b> (top button) is where you approve or reject uploads. Nothing reaches the Community Album until it is approved, unless Auto-approve is on.</li>
+        <li><b>Tap the (?)</b> next to any setting to see what it does.</li>
+        <li><b>On the event day:</b> check that Accept uploads is on, the event code (if you use one), the event name and date, Guest downloads and Auto-approve. Then test with one photo before guests arrive.</li>
+        <li><b>After the event:</b> turn Accept uploads off, download the Drive folders you want to keep, then empty the Drive Trash to free the space.</li>
+        <li><b>To open this panel:</b> tap the camera emoji twice quickly, then type your PIN. Press <b>Lock &amp; close</b> when you are done.</li>
+      </ol>
+    </details>
     <button class="btn-main btn-small" id="rvOpen" type="button" style="width:100%">🗂️ Review photos (approve / reject)</button>
     <button class="btn-main btn-secondary btn-small" id="rqOpen" type="button" style="width:100%;margin-top:8px">🙋 Download requests</button>
 
@@ -307,12 +337,32 @@
     <label class="row"><span>📷 Camera button <i class="help" data-tip="Shows or hides the Take Photo button on the guest page.">?</i></span><input type="checkbox" class="switch" id="a_cameraEnabled"></label>
     <label class="row"><span>🖼️ Gallery upload button <i class="help" data-tip="Shows or hides the Upload from Gallery button, which lets guests pick photos they already have.">?</i></span><input type="checkbox" class="switch" id="a_galleryEnabled"></label>
     <label class="row"><span>🗂️ My uploads list <i class="help" data-tip="Gives each guest a list of the photos they uploaded from their own phone. It is stored only on that phone.">?</i></span><input type="checkbox" class="switch" id="a_showMyUploads"></label>
+    <label class="row"><span>💾 Save button in My uploads <i class="help" data-tip="Lets each guest save the full framed copy of their own photos from the My uploads list. The copy is kept on their own phone (the newest 25 photos), not on the server.">?</i></span><input type="checkbox" class="switch" id="a_myDownload"></label>
     <label class="row"><span>📂 Community album (in the site) <i class="help" data-tip="Shows a Community Album button on the guest page. It displays the photos you have approved in Review.">?</i></span><input type="checkbox" class="switch" id="a_showAlbum"></label>
     <label class="row"><span>📁 Drive folder link (extra) <i class="help" data-tip="Also shows a link that opens your Google Drive album folder. Usually not needed when the in-site album is on.">?</i></span><input type="checkbox" class="switch" id="a_showAlbumLink"></label>
+
+    <p class="note">Switches take effect for guests after you press <b>Save settings</b>. <b>Accept uploads</b> is an instant lock: when it is off, guests see the paused message instead of the upload buttons.</p>
 
     <div class="sec">Album and downloads</div>
     <label class="row"><span>Guest downloads <i class="help" data-tip="Off: guests can only look. By request: guests send you a request and you follow up. Anyone can save: guests download the framed copy themselves.">?</i></span><select id="a_downloadMode"><option value="off">Off (view only)</option><option value="request">By request</option><option value="anyone">Anyone can save</option></select></label>
     <label class="row"><span>Notice text <i class="help" data-tip="A short message shown with the photos, for example that they are reduced-size previews. Leave it empty to hide it.">?</i></span><input type="text" id="a_albumNotice" maxlength="240"></label>
+
+    <p class="note"><b>Off</b> = guests can only look. <b>By request</b> = guests leave a name or contact and you send them the photo yourself (see Download requests above). <b>Anyone can save</b> = a Save button gives them the framed copy. The album only shows photos you have approved.</p>
+
+    <div class="sec">Schedule and lock</div>
+    <label class="row"><span>🕒 Use opening and closing times <i class="help" data-tip="When on, uploads stay locked until the opening time and lock again after the closing time. Guests see a countdown before it opens. The Accept uploads switch still works as an instant lock.">?</i></span><input type="checkbox" class="switch" id="a_scheduleEnabled"></label>
+    <label class="row"><span>Opens at <i class="help" data-tip="Before this time guests see a lock and a countdown. Leave it empty for no opening time. Uses this computer's time zone.">?</i></span><input type="datetime-local" id="a_opensAt"></label>
+    <label class="row"><span>Closes at <i class="help" data-tip="After this time uploads lock (a 2-minute grace lets uploads already in progress finish). Leave it empty for no closing time.">?</i></span><input type="datetime-local" id="a_closesAt"></label>
+    <div class="bar-row" style="margin-top:8px;gap:6px">
+      <button class="btn-main btn-secondary btn-small" type="button" id="aClose15" style="flex:1">Close in 15 min</button>
+      <button class="btn-main btn-secondary btn-small" type="button" id="aClose30" style="flex:1">30 min</button>
+      <button class="btn-main btn-secondary btn-small" type="button" id="aClose60" style="flex:1">1 hour</button>
+    </div>
+    <p class="note" id="aSchedInfo"></p>
+    <label class="row"><span>Paused message <i class="help" data-tip="Shown in the lock panel when you pause uploads with the Accept uploads switch.">?</i></span><input type="text" id="a_lockMessage" maxlength="120"></label>
+    <label class="row"><span>Closed message <i class="help" data-tip="Shown in the lock panel after the closing time.">?</i></span><input type="text" id="a_closedMessage" maxlength="120"></label>
+    <p class="note" id="aTz"></p>
+    <p class="note">Tip: set the opening time ahead of the event so guests who arrive early see a countdown. Before it opens (and after it closes) guests see a lock panel instead of the upload buttons; My uploads and the Community Album still work.</p>
 
     <div class="sec">Auto-approve</div>
     <label class="row"><span>⏱ Auto-approve waiting photos <i class="help" data-tip="When on, the site approves waiting photos by itself on a timer, so you do not have to tap Approve. You can still remove or reject any photo afterwards.">?</i></span><input type="checkbox" class="switch" id="a_autoApprove"></label>
@@ -323,17 +373,20 @@
     <p class="note">Auto-approved photos go into the community album without you looking at them first. You can still remove any photo from the Approved tab in Review.</p>
 
     <div class="sec">Access</div>
+    <p class="note">An optional password for guests. Tell people the code at the entrance or print it on your QR sign.</p>
     <label class="row"><span>🔐 Require event code to open <i class="help" data-tip="When on, guests must type the event code before they can use the site. Turn it off if you do not need it.">?</i></span><input type="checkbox" class="switch" id="a_codeRequired"></label>
     <label class="row"><span>Event code <i class="help" data-tip="The code guests type. Use 4 to 12 letters or numbers. Changing it asks everyone to enter it again.">?</i></span><input type="text" id="a_accessCode" maxlength="12" autocomplete="off" autocapitalize="characters" placeholder="4-12 letters or numbers"></label>
     <button class="btn-main btn-secondary btn-small" id="aCodeGen" type="button" style="width:100%;margin-top:8px">Make a random code</button>
     <p class="note">Guests type this code once on their phone. Turn it on for the event day, off when you don't need it. If you change the code, guests are asked again.</p>
 
     <div class="sec">Look</div>
+    <p class="note">Changes to the name or theme show on guests' phones within a minute.</p>
     <label class="row"><span>Site name <i class="help" data-tip="The name shown at the top of the page, on the code screen and in the browser tab.">?</i></span><input type="text" id="a_appName" maxlength="40"></label>
     <label class="row"><span>Theme <i class="help" data-tip="Changes the colors and decorations of the whole site. Christmas adds red and green colors and a garland.">?</i></span><select id="a_theme"><option value="default">Default</option><option value="christmas">Christmas 🎄</option></select></label>
     <label class="row"><span>❄️ Falling snow (Christmas) <i class="help" data-tip="Falling snowflakes on the guest page. Only used with the Christmas theme, and hidden for people who prefer reduced motion.">?</i></span><input type="checkbox" class="switch" id="a_snow"></label>
 
     <div class="sec">Border and caption</div>
+    <p class="note">The caption on the border is made from <b>Event name</b> and <b>Event date</b>, shown as "Event name • Event date". Fill in only one to show just that, or leave both empty for no caption. The same line also appears under the title on the guest page. The border and caption are added to photos uploaded <b>after</b> you save; earlier photos keep their old look. The original photo is never changed.</p>
     <label class="row"><span>Add event border <i class="help" data-tip="Adds the event border to the framed copy of every new photo. The original is always saved untouched.">?</i></span><input type="checkbox" class="switch" id="a_borderEnabled"></label>
     <label class="row"><span>Style <i class="help" data-tip="Thin white, Polaroid, solid color, or your own corner images. The preview below shows how it will look.">?</i></span>
       <select id="a_borderStyle"><option value="thin">Thin white</option><option value="polaroid">Polaroid</option><option value="color">Solid color</option><option value="corners">Custom corners</option></select></label>
@@ -359,6 +412,7 @@
     <label class="row"><span>Subtitle <i class="help" data-tip="The short line under the title on the guest page.">?</i></span><input type="text" id="a_subtitle" maxlength="100"></label>
 
     <div class="sec">Limits</div>
+    <p class="note">The defaults suit most events. Larger values give sharper photos but make uploads slower on weak connections.</p>
     <label class="row"><span>Max original size (MB) <i class="help" data-tip="Originals bigger than this are saved as a large resized copy (marked _RESIZED). Bigger limits can fail on weak connections.">?</i></span><input type="number" id="a_maxOriginalMB" min="2" max="25"></label>
     <label class="row"><span>Max photos per upload <i class="help" data-tip="How many photos a guest can send in one go.">?</i></span><input type="number" id="a_maxBatch" min="1" max="50"></label>
     <label class="row"><span>Stop uploads below (GB free) <i class="help" data-tip="Uploads stop automatically when your Google Drive has less free space than this.">?</i></span><input type="number" id="a_minFreeGB" min="1" max="50"></label>
@@ -368,6 +422,7 @@
     <p class="note">Originals above the size limit are saved as a large resized copy (marked _RESIZED).</p>
 
     <div class="sec">Storage and folders</div>
+    <p class="note">Free space is for the whole Google account that runs this site. Uploads pause automatically when it drops below your limit. Deleted files still use space until you empty the Drive Trash.</p>
     <p class="note" id="aStorage">…</p>
     <p class="note" id="aStats"></p>
     <p class="note">
@@ -379,6 +434,7 @@
     <button class="btn-main btn-secondary btn-small" id="aStatsBtn" type="button">Refresh file counts</button>
 
     <div class="sec">Change PIN</div>
+    <p class="note">Use 6 to 12 digits. Do not leave your PIN typed inside the Apps Script code.</p>
     <div class="field"><input type="password" id="a_newPin" inputmode="numeric" placeholder="New PIN (6-12 digits)" maxlength="12" autocomplete="off"></div>
     <button class="btn-main btn-secondary btn-small" id="aPinBtn" type="button">Change PIN</button>
     <div id="aMsg"></div>
@@ -428,23 +484,26 @@
 const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzbMoJ-xVSf_0rs8gn5ax48f6ztykVVXjeNcYWKnZM8i5Tv0knH498AsTHNQuO7kHzINg/exec';
 
 const MB = 1024 * 1024;
-const NEED_SERVER = 7;            // the page needs Apps Script code at least this version (see SERVER_VERSION in code.gs)
+const NEED_SERVER = 9;            // the page needs Apps Script code at least this version (see SERVER_VERSION in code.gs)
 const FRAMED_MAX_SIDE = 2400;     // longest side of the photo inside the frame (px)
 const FRAMED_QUALITY = 0.88;
 const BIG_RESIZE_SIDE = 4000;     // used only when an original is above the size limit
+const FULL_MAX = 25;              // full-size framed copies kept on a guest's phone (for the Save button in My uploads)
 const MY_MAX = 40;                // thumbnails kept in "My uploads"
 
 const DEFAULT_SETTINGS = {
-  uploadsEnabled: true, cameraEnabled: true, galleryEnabled: true, showMyUploads: true, showAlbum: true, showAlbumLink: false,
+  uploadsEnabled: true, cameraEnabled: true, galleryEnabled: true, showMyUploads: true, myDownload: true, showAlbum: true, showAlbumLink: false,
   borderEnabled: true, borderStyle: 'polaroid', borderColor: '#1a73e8', cornerSizePct: 22, corners: {}, cornersVersion: '0',
   eventName: '', eventDate: '', appName: 'Photo Drop', theme: 'default', snow: true, codeRequired: false,
   downloadMode: 'off', framedMaxSide: 2400, framedQuality: 88, autoApprove: false, autoApproveCount: 20, autoApproveEvery: 10,
+  scheduleEnabled: false, opensAt: 0, closesAt: 0,
+  lockMessage: 'Uploads are paused right now. Please check back soon.', closedMessage: 'Uploads are closed. Thank you for joining!',
   albumNotice: 'These are reduced-size previews. The organizers keep the originals in full quality - ask them if you need one.',
   subtitle: 'Snap a photo or share from your gallery!', maxOriginalMB: 10, maxBatch: 20, minFreeGB: 10,
-  albumUrl: 'https://drive.google.com/drive/folders/1_xZlTSFmKJf-ARZKsYXM0tYQrR7cKGo0?sort=13&direction=d&layout=grid'
+  albumUrl: 'https://drive.google.com/drive/folders/1ZOF1fsNn9L1ZUcynXkBQAfgc_HTwXltX?sort=13&direction=d&layout=grid'
 };
-const BOOL_KEYS = ['uploadsEnabled','cameraEnabled','galleryEnabled','showMyUploads','showAlbum','showAlbumLink','borderEnabled','codeRequired','snow','autoApprove'];
-const TEXT_KEYS = ['borderStyle','borderColor','eventName','eventDate','subtitle','appName','theme','downloadMode','albumNotice'];
+const BOOL_KEYS = ['uploadsEnabled','cameraEnabled','galleryEnabled','showMyUploads','myDownload','showAlbum','showAlbumLink','borderEnabled','codeRequired','snow','autoApprove','scheduleEnabled'];
+const TEXT_KEYS = ['borderStyle','borderColor','eventName','eventDate','subtitle','appName','theme','downloadMode','albumNotice','lockMessage','closedMessage'];
 const NUM_KEYS  = ['maxOriginalMB','maxBatch','minFreeGB','cornerSizePct','framedMaxSide','framedQuality','autoApproveCount','autoApproveEvery'];
 const CORNER_KEYS = ['tl','tr','bl','br'];
 const MIME_BY_EXT = { jpg:'image/jpeg', jpeg:'image/jpeg', png:'image/png', webp:'image/webp', heic:'image/heic', heif:'image/heif', gif:'image/gif' };
@@ -460,6 +519,7 @@ let busy = false;
 let adminPin = null;     // lives only in memory, never saved
 let lastFrameKey = '';
 let accessChecked = false;
+let serverOffset = 0;            // server clock minus this phone's clock, so countdowns are right even if the phone's clock is wrong
 const cornerImgs = { tl: null, tr: null, bl: null, br: null };   // loaded corner images (Image objects)
 let cornersLoadedVersion = null, cornersLoading = null, pendingCorner = null;
 
@@ -517,7 +577,7 @@ async function postJSON(body, timeoutMs) {
     if (!json.ok) {
       const old = json.error === 'Unknown action.';          // the Apps Script on the server is older than this page
       const err = new Error(old ? 'This feature is not available yet (the server needs updating). Please tell the organizers.' : (json.error || 'Request failed'));
-      err.fatal = true; err.needCode = !!json.needCode; err.oldServer = old; throw err;
+      err.fatal = true; err.needCode = !!json.needCode; err.locked = !!json.locked; err.oldServer = old; throw err;
     }
     return json;
   } catch (e) {
@@ -549,6 +609,7 @@ async function fetchSettings() {
     const res = await fetch(APPS_SCRIPT_URL + '?action=settings&t=' + Date.now(), { cache: 'no-store', signal: ctrl.signal });
     const json = await res.json();
     if (json && json.ok && json.settings) {
+      if (json.settings.serverNow) serverOffset = json.settings.serverNow - Date.now();
       settings = Object.assign({}, DEFAULT_SETTINGS, json.settings);
       try { localStorage.setItem('pd_settings', JSON.stringify(settings)); } catch (e) {}
       applySettings();
@@ -561,11 +622,7 @@ function captionText(s) { return [s.eventName, s.eventDate].filter(Boolean).join
 
 function applySettings() {
   const s = settings;
-  const camOn = s.uploadsEnabled && s.cameraEnabled;
-  const galOn = s.uploadsEnabled && s.galleryEnabled;
-  show('camBtn', camOn); show('galBtn', galOn);
-  show('paused', !(camOn || galOn));
-  $('paused').textContent = s.uploadsEnabled ? 'Uploads are not available right now.' : 'Uploads are paused right now. Please check back soon.';
+  applyLock();
   $('subtitle').textContent = s.subtitle;
   // name, theme, snow
   const name = s.appName || 'Photo Drop';
@@ -596,6 +653,45 @@ function applySettings() {
   }
 }
 setInterval(() => { if (!document.hidden && !busy && adminPin === null) fetchSettings(); }, 60000);
+
+// ============================ LOCK PANEL / COUNTDOWN ============================
+function nowMs() { return Date.now() + serverOffset; }
+function lockState(s, now) {
+  if (!s.uploadsEnabled) return 'paused';
+  if (s.scheduleEnabled) {
+    if (s.opensAt && now < s.opensAt) return 'before';
+    if (s.closesAt && now >= s.closesAt) return 'closed';
+  }
+  if (!s.cameraEnabled && !s.galleryEnabled) return 'unavailable';
+  return 'open';
+}
+function formatCountdown(ms) {
+  const t = Math.max(0, Math.ceil(ms / 1000)), d = Math.floor(t / 86400), h = Math.floor(t % 86400 / 3600), m = Math.floor(t % 3600 / 60), sec = t % 60;
+  const p = n => String(n).padStart(2, '0');
+  return (d ? d + 'd ' : '') + p(h) + ':' + p(m) + ':' + p(sec);
+}
+// Shows the upload buttons, or the lock panel (with a countdown before opening). Runs every second.
+function applyLock() {
+  const s = settings, now = nowMs(), st = lockState(s, now), open = st === 'open';
+  show('camBtn', open && !!s.cameraEnabled); show('galBtn', open && !!s.galleryEnabled);
+  show('lockPanel', !open);
+  if (!open) {
+    let title = '', sub = '', count = '';
+    if (st === 'before') {
+      title = (s.appName || 'Photo Drop') + ' opens in'; count = formatCountdown(s.opensAt - now);
+      sub = 'Opens ' + new Date(s.opensAt).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+    } else if (st === 'closed') title = s.closedMessage;
+    else if (st === 'paused') title = s.lockMessage;
+    else title = 'Uploads are not available right now.';
+    $('lockIcon').textContent = st === 'before' ? '⏳' : '🔒'; $('lockTitle').textContent = title;
+    $('lockCount').textContent = count; show('lockCount', !!count);
+    $('lockSub').textContent = sub; show('lockSub', !!sub);
+  }
+  const left = s.scheduleEnabled && s.closesAt && open ? s.closesAt - now : -1;
+  if (left > 0 && left <= 7200000) { $('closeNote').textContent = '⏰ Uploads close in ' + formatCountdown(left); show('closeNote', true); }
+  else show('closeNote', false);
+}
+setInterval(applyLock, 1000);
 
 // ============================ BORDER DRAWING ============================
 function contrastColor(hex) {
@@ -685,7 +781,7 @@ function addFiles(files, src) {
   const room = Math.max(0, settings.maxBatch - items.length);
   let note = '';
   if (files.length > room) { note = 'Only ' + settings.maxBatch + ' photos can be uploaded at a time.'; files = files.slice(0, room); }
-  files.forEach(f => items.push({ file: f, url: URL.createObjectURL(f), id: makeId(f), state: 'ready', origDone: false, framedDone: false, thumbDone: false, thumbData: null, myAdded: false, origName: '', canvas: null, noDecode: false, error: '' }));
+  files.forEach(f => items.push({ file: f, url: URL.createObjectURL(f), id: makeId(f), state: 'ready', origDone: false, framedDone: false, thumbDone: false, thumbData: null, fullBlob: null, myAdded: false, origName: '', canvas: null, noDecode: false, error: '' }));
   openPreview(note);
 }
 
@@ -780,6 +876,7 @@ async function processItem(it, onStep) {
     onStep(0.6);
     const canvas = drawFramed(img, settings.framedMaxSide || FRAMED_MAX_SIDE, settings);
     const data = canvas.toDataURL('image/jpeg', (settings.framedQuality || 88) / 100);
+    if (settings.myDownload) { try { it.fullBlob = dataUrlToBlob(data); } catch (e) { it.fullBlob = null; } }   // kept for My uploads > Save
     canvas.width = canvas.height = 1;
     await sendUpload({ kind: 'framed', id: it.id, name: it.file.name, data: data });
     it.framedDone = true;
@@ -794,7 +891,13 @@ async function processItem(it, onStep) {
     await sendUpload({ kind: 'thumb', id: it.id, orig: it.origName, framed: it.framedDone, data: thumb || placeholderThumb() });
     it.thumbDone = true; it.thumbData = thumb;
   }
-  if (it.thumbData && !it.myAdded) { addMy({ t: Date.now(), thumb: it.thumbData }); it.myAdded = true; }
+  if (it.thumbData && !it.myAdded) {
+    let full = false;
+    if (it.fullBlob) { try { await idbPut(it.id, it.fullBlob); full = true; } catch (e) { full = false; } }
+    it.fullBlob = null;
+    addMy({ t: Date.now(), id: it.id, thumb: it.thumbData, full: full });
+    it.myAdded = true;
+  }
 }
 
 async function uploadAll() {
@@ -810,18 +913,19 @@ async function uploadAll() {
   }
   show('pBar', true);
   const todo = items.filter(i => i.state !== 'done');
-  let ok = 0, fail = 0, codeProblem = false;
+  let ok = 0, fail = 0, codeProblem = false, lockedNow = false;
   for (let i = 0; i < todo.length; i++) {
     const it = todo[i], label = todo.length > 1 ? ' ' + (i + 1) + ' of ' + todo.length : '';
     const step = f => { $('pBar').value = ((i + f) / todo.length) * 100; setPStatus('Uploading photo' + label + '…'); };
     try { await processItem(it, step); it.state = 'done'; ok++; }
-    catch (e) { it.state = 'failed'; it.error = e.message || 'Failed'; fail++; if (e.needCode) { codeProblem = true; break; } }
+    catch (e) { it.state = 'failed'; it.error = e.message || 'Failed'; fail++; if (e.needCode) { codeProblem = true; break; } if (e.locked) { lockedNow = true; break; } }
     $('pBar').value = ((i + 1) / todo.length) * 100;
   }
   busy = false;
   items.filter(i => i.state === 'done').forEach(i => URL.revokeObjectURL(i.url));
   items = items.filter(i => i.state !== 'done');
   renderMy();
+  if (lockedNow) fetchSettings();            // the server says uploads are locked: update the screen
   if (codeProblem) {                       // the code changed: ask again, keep the photos in the list
     accessChecked = false; try { localStorage.removeItem('pd_token'); } catch (e) {}
     showGate('The event code changed. Please enter it again.');
@@ -844,7 +948,38 @@ function saveMy(list) {
     catch (e) { if (list.length <= 1) return; list.pop(); }   // storage full: drop the oldest
   }
 }
-function addMy(entry) { const list = loadMy(); list.unshift(entry); saveMy(list.slice(0, MY_MAX)); }
+function addMy(entry) {
+  const list = loadMy(); list.unshift(entry);
+  const kept = list.slice(0, MY_MAX);
+  list.slice(MY_MAX).forEach(e => { if (e.id) idbDel(e.id).catch(() => {}); });
+  let n = 0;                                   // full-size copies only for the newest FULL_MAX photos
+  kept.forEach(e => { if (e.full) { n++; if (n > FULL_MAX) { e.full = false; if (e.id) idbDel(e.id).catch(() => {}); } } });
+  saveMy(kept);
+}
+
+// Full-size framed copies live in the phone's own database (IndexedDB), not on the server.
+function idbOpen() {
+  return new Promise((resolve, reject) => {
+    if (typeof indexedDB === 'undefined') { reject(new Error('no storage')); return; }
+    const r = indexedDB.open('photodrop', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('framed');
+    r.onsuccess = () => resolve(r.result);
+    r.onerror = () => reject(r.error || new Error('storage error'));
+  });
+}
+async function idbDo(mode, fn) {
+  const db = await idbOpen();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('framed', mode); let out;
+    out = fn(tx.objectStore('framed'));
+    tx.oncomplete = () => resolve(out && 'result' in out ? out.result : undefined);
+    tx.onerror = () => reject(tx.error || new Error('storage error'));
+  });
+}
+const idbPut = (k, blob) => idbDo('readwrite', st => st.put(blob, k));
+const idbGet = k => idbDo('readonly', st => st.get(k));
+const idbDel = k => idbDo('readwrite', st => st.delete(k));
+const idbClear = () => idbDo('readwrite', st => st.clear());
 function renderMy() {
   const list = loadMy();
   $('myCount').textContent = list.length;
@@ -853,13 +988,37 @@ function renderMy() {
   list.forEach(e => {
     const card = document.createElement('div'); card.className = 'pcard';
     const img = document.createElement('img'); img.src = e.thumb; img.alt = '';
-    card.appendChild(img); card.onclick = () => { $('lbImg').src = e.thumb; show('lightbox', true); };
+    card.appendChild(img); card.onclick = () => openMyViewer(e);
     grid.appendChild(card);
   });
 }
+// Same viewer as the Community Album, with a Save button for the guest's own photo.
+function openMyViewer(e) {
+  $('avImg').src = e.thumb; $('avStatus').textContent = '';
+  const box = $('avControls'); box.textContent = '';
+  if (settings.myDownload) {
+    if (e.full) { const b = mkBtn('⬇️ Save my photo'); b.onclick = () => saveMyPhoto(e, b); box.appendChild(b); }
+    else { const p = document.createElement('div'); p.textContent = 'A full-size copy is not kept on this phone for this photo.'; box.appendChild(p); }
+  }
+  show('albumViewer', true);
+}
+async function saveMyPhoto(e, b) {
+  b.disabled = true; $('avStatus').textContent = 'Preparing your photo…';
+  try {
+    const blob = await idbGet(e.id);
+    if (!blob) { $('avStatus').textContent = 'The full-size copy is no longer on this phone.'; }
+    else {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+      a.download = String(settings.appName || 'Photo Drop').replace(/[^\w\- ]/g, '').trim().replace(/\s+/g, '_') + '_' + e.id + '.jpg';
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+      $('avStatus').textContent = 'Saved ✓ (your photo with the event border)';
+    }
+  } catch (err) { $('avStatus').textContent = 'Could not save the photo.'; }
+  finally { b.disabled = false; }
+}
 $('myBtn').onclick = () => { renderMy(); show('myOverlay', true); };
 $('myClose').onclick = () => show('myOverlay', false);
-$('myClear').onclick = () => { if (confirm('Clear this list? Your photos stay saved in the album.')) { saveMy([]); renderMy(); } };
+$('myClear').onclick = () => { if (confirm('Clear this list? Your photos stay saved in the album.')) { saveMy([]); renderMy(); idbClear().catch(() => {}); } };
 $('lightbox').onclick = () => show('lightbox', false);
 
 // ============================ ADMIN ============================
@@ -905,6 +1064,10 @@ function fillAdmin(r) {
   TEXT_KEYS.forEach(k => { $('a_' + k).value = s[k] === undefined ? (DEFAULT_SETTINGS[k] || '') : (s[k] || ''); });
   NUM_KEYS.forEach(k => { $('a_' + k).value = s[k] === undefined ? DEFAULT_SETTINGS[k] : s[k]; });
   serverWarning(s);
+  if (s.serverNow) serverOffset = s.serverNow - Date.now();
+  $('a_opensAt').value = toLocalInput(s.opensAt); $('a_closesAt').value = toLocalInput(s.closesAt);
+  $('aTz').textContent = 'Opening and closing times use this device\'s time zone (' + tzName() + ').';
+  $('aSchedInfo').textContent = '';
   showAutoInfo(r);
   $('lnkInbox').href = r.inboxUrl; $('lnkFramed').href = r.framedUrl; $('lnkOriginals').href = r.originalsUrl; $('lnkAlbum').href = r.albumFolderUrl;
   $('aStorage').textContent = r.freeGB === null ? 'Drive: ' + r.usedGB + ' GB used (no limit reported)'
@@ -913,11 +1076,26 @@ function fillAdmin(r) {
   $('aStats').textContent = ''; $('aMsg').textContent = ''; $('aMsg').className = '';
   renderAdminPreview();
 }
+function toLocalInput(ms) {                    // ms since 1970 -> "2026-12-24T19:00" in this device's time zone
+  if (!ms) return '';
+  const d = new Date(ms), p = n => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes());
+}
+function fromLocalInput(v) { if (!v) return 0; const t = new Date(v).getTime(); return isFinite(t) ? t : 0; }
+function tzName() { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'local time'; } catch (e) { return 'local time'; } }
+[[15, 'aClose15'], [30, 'aClose30'], [60, 'aClose60']].forEach(pair => {
+  $(pair[1]).onclick = () => {
+    const t = nowMs() + pair[0] * 60000;
+    $('a_closesAt').value = toLocalInput(t); $('a_scheduleEnabled').checked = true;
+    $('aSchedInfo').textContent = 'Closing time set to ' + new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + '. Press Save settings to apply.';
+  };
+});
 function collectAdmin() {
   const o = {};
   BOOL_KEYS.forEach(k => { o[k] = $('a_' + k).checked; });
   TEXT_KEYS.forEach(k => { o[k] = $('a_' + k).value; });
   NUM_KEYS.forEach(k => { o[k] = Number($('a_' + k).value); });
+  o.opensAt = fromLocalInput($('a_opensAt').value); o.closesAt = fromLocalInput($('a_closesAt').value);
   return o;
 }
 function adminMsg(t, cls) { const m = $('aMsg'); m.textContent = t; m.className = cls || ''; }
