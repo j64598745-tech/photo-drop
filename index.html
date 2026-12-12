@@ -170,6 +170,13 @@
   details.guide ol { margin:8px 0 0 18px; padding:0; }
   details.guide li { margin:7px 0; }
 
+  .pcard img.fade { animation:fadein .25s ease-out; }
+  @keyframes fadein { from { opacity:0; } to { opacity:1; } }
+  .vnav { position:fixed; z-index:2; top:38%; width:44px; height:64px; border:none; border-radius:12px; background:rgba(0,0,0,.45); color:#fff;
+          font-size:2rem; line-height:1; cursor:pointer; }
+  .vprev { left:6px; } .vnext { right:6px; }
+  #alCount { margin:2px 0 8px; }
+
   /* Event code screen */
   .gate-card { max-width:360px; margin:12vh auto 0; padding:28px 24px; text-align:center; }
   #gateErr { font-size:.9rem; min-height:1.2em; margin-top:8px; color:var(--error); font-weight:600; }
@@ -266,7 +273,9 @@
   <div class="sheet">
     <h3>📂 Community Album</h3>
     <p class="note hidden" id="alNotice"></p>
+    <div id="alCount" class="note hidden"></div>
     <div class="grid" id="alGrid"></div>
+    <div id="alSentinel" style="height:1px"></div>
     <div id="alStatus" class="note" style="text-align:center"></div>
     <button type="button" class="btn-main btn-secondary btn-small hidden" id="alMore" style="margin:12px auto 0;display:block">Load more</button>
   </div>
@@ -275,7 +284,10 @@
   </div></div></div>
 </div>
 <div id="albumViewer" class="overlay hidden" style="z-index:85; background:rgba(0,0,0,.94); color:#fff">
+  <button class="vnav vprev hidden" id="avPrev" type="button" aria-label="Previous photo">‹</button>
+  <button class="vnav vnext hidden" id="avNext" type="button" aria-label="Next photo">›</button>
   <div class="sheet" style="text-align:center">
+    <div id="avCount" class="note" style="color:#cfd3d8;min-height:1.2em"></div>
     <img id="avImg" alt="" style="max-width:100%; max-height:58vh; border-radius:8px; margin-top:10px">
     <p class="note hidden" id="avNotice" style="color:#cfd3d8"></p>
     <div id="avControls"></div>
@@ -347,7 +359,7 @@
     <label class="row"><span>Guest downloads <i class="help" data-tip="Off: guests can only look. By request: guests send you a request and you follow up. Anyone can save: guests download the framed copy themselves.">?</i></span><select id="a_downloadMode"><option value="off">Off (view only)</option><option value="request">By request</option><option value="anyone">Anyone can save</option></select></label>
     <label class="row"><span>Notice text <i class="help" data-tip="A short message shown with the photos, for example that they are reduced-size previews. Leave it empty to hide it.">?</i></span><input type="text" id="a_albumNotice" maxlength="240"></label>
 
-    <p class="note"><b>Off</b> = guests can only look. <b>By request</b> = guests leave a name or contact and you send them the photo yourself (see Download requests above). <b>Anyone can save</b> = a Save button gives them the framed copy. The album only shows photos you have approved.</p>
+    <p class="note"><b>Off</b> = guests can only look. <b>By request</b> = guests leave a name or contact and you send them the photo yourself (see Download requests above). <b>Anyone can save</b> = a Save button gives them the framed copy. The album shows your newest approved photos first.</p>
 
     <div class="sec">Schedule and lock</div>
     <label class="row"><span>🕒 Use opening and closing times <i class="help" data-tip="When on, uploads stay locked until the opening time and lock again after the closing time. Guests see a countdown before it opens. The Accept uploads switch still works as an instant lock.">?</i></span><input type="checkbox" class="switch" id="a_scheduleEnabled"></label>
@@ -432,6 +444,8 @@
       <a class="alink" id="lnkAlbum" target="_blank" rel="noopener">album</a>
     </p>
     <button class="btn-main btn-secondary btn-small" id="aStatsBtn" type="button">Refresh file counts</button>
+    <button class="btn-main btn-secondary btn-small" id="aRebuild" type="button" style="margin-top:8px">Rebuild album order</button>
+    <p class="note">Use <b>Rebuild album order</b> only if you added or removed photos in the Approved folder by hand in Drive, so the album matches again. It is not needed when you use the Review screen.</p>
 
     <div class="sec">Change PIN</div>
     <p class="note">Use 6 to 12 digits. Do not leave your PIN typed inside the Apps Script code.</p>
@@ -484,7 +498,7 @@
 const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzbMoJ-xVSf_0rs8gn5ax48f6ztykVVXjeNcYWKnZM8i5Tv0knH498AsTHNQuO7kHzINg/exec';
 
 const MB = 1024 * 1024;
-const NEED_SERVER = 9;            // the page needs Apps Script code at least this version (see SERVER_VERSION in code.gs)
+const NEED_SERVER = 10;            // the page needs Apps Script code at least this version (see SERVER_VERSION in code.gs)
 const FRAMED_MAX_SIDE = 2400;     // longest side of the photo inside the frame (px)
 const FRAMED_QUALITY = 0.88;
 const BIG_RESIZE_SIDE = 4000;     // used only when an original is above the size limit
@@ -638,6 +652,7 @@ function applySettings() {
   $('eventLine').textContent = cap; show('eventLine', !!cap);
   show('myBtn', !!s.showMyUploads);
   show('albumBtn', !!s.showAlbum);
+  $('albumBtn').textContent = '📂 Community Album' + (Number(s.albumCount) > 0 ? ' (' + s.albumCount + ')' : '');
   show('albumLink', !!(s.showAlbumLink && s.albumUrl));
   const note = s.albumNotice || '';
   ['myNotice', 'alNotice', 'avNotice'].forEach(id => { $(id).textContent = note; show(id, !!note); });
@@ -993,14 +1008,19 @@ function renderMy() {
   });
 }
 // Same viewer as the Community Album, with a Save button for the guest's own photo.
-function openMyViewer(e) {
-  $('avImg').src = e.thumb; $('avStatus').textContent = '';
+function myViewerControls(e) {
   const box = $('avControls'); box.textContent = '';
   if (settings.myDownload) {
     if (e.full) { const b = mkBtn('⬇️ Save my photo'); b.onclick = () => saveMyPhoto(e, b); box.appendChild(b); }
     else { const p = document.createElement('div'); p.textContent = 'A full-size copy is not kept on this phone for this photo.'; box.appendChild(p); }
   }
-  show('albumViewer', true);
+}
+function openMyViewer(e) {
+  const list = loadMy(); let i = -1;
+  for (let k = 0; k < list.length; k++) if (list[k].t === e.t && list[k].thumb === e.thumb) { i = k; break; }
+  VW.kind = 'my';
+  if (i < 0) { VW.list = [e]; i = 0; } else VW.list = list;
+  showViewerAt(i);
 }
 async function saveMyPhoto(e, b) {
   b.disabled = true; $('avStatus').textContent = 'Preparing your photo…';
@@ -1164,6 +1184,15 @@ $('aAutoRun').onclick = async () => {
       : 'Approved ' + r.approved + (r.failed ? ', ' + r.failed + ' failed' : '') + '. ' + $('aAutoInfo').textContent;
   } catch (e) { $('aAutoInfo').textContent = e.message || 'Could not run'; }
   $('aAutoRun').disabled = false;
+};
+$('aRebuild').onclick = async () => {
+  $('aRebuild').disabled = true; $('aStats').textContent = 'Rebuilding the album order…';
+  try {
+    const r = await postJSON({ action: 'adminAlbumRebuild', pin: adminPin }, 120000);
+    $('aStats').textContent = 'Album order rebuilt: ' + r.count + (r.count === 1 ? ' photo.' : ' photos.');
+    settings.albumCount = r.count; applySettings();
+  } catch (e) { $('aStats').textContent = e.message || 'Could not rebuild'; }
+  $('aRebuild').disabled = false;
 };
 $('aStatsBtn').onclick = async () => {
   $('aStats').textContent = 'Counting files… this can take a little while.';
@@ -1425,7 +1454,9 @@ document.addEventListener('click', hideTip);
 window.addEventListener('scroll', hideTip, true);
 
 // ============================ COMMUNITY ALBUM (guests) ============================
-const AL = { items: [], cursor: null, busy: false };
+// A small first batch so the first screen appears fast, bigger batches afterwards, loaded ahead of the scroll.
+const ALBUM_FIRST = 12, ALBUM_NEXT = 24;
+const AL = { items: [], seen: {}, total: 0, next: 0, busy: false, failed: false, rendered: 0 };   // next: offset of the next batch, null = all loaded
 function reqList() { try { return JSON.parse(localStorage.getItem('pd_req') || '[]'); } catch (e) { return []; } }
 function reqAdd(id) {
   const l = reqList(); if (l.indexOf(id) < 0) l.push(id);
@@ -1441,28 +1472,55 @@ function mkBtn(text, secondary) {
   const b = document.createElement('button'); b.type = 'button';
   b.className = 'btn-main btn-small' + (secondary ? ' btn-secondary' : ''); b.style.width = '100%'; b.textContent = text; return b;
 }
-function alRender() {
-  const grid = $('alGrid'); grid.textContent = '';
-  AL.items.forEach(it => {
+// Adds only the new photos to the grid (the ones already shown are not redrawn), so scrolling stays smooth with hundreds of photos.
+function alRender(reset) {
+  const grid = $('alGrid');
+  if (reset) { grid.textContent = ''; AL.rendered = 0; }
+  for (; AL.rendered < AL.items.length; AL.rendered++) {
+    const it = AL.items[AL.rendered];
     const card = document.createElement('div'); card.className = 'pcard'; card.style.cursor = 'pointer';
-    const img = document.createElement('img'); img.src = it.thumb; img.alt = ''; card.appendChild(img);
+    const img = document.createElement('img'); img.alt = ''; img.className = 'fade'; img.src = it.thumb; card.appendChild(img);
     card.onclick = () => openViewer(it);
     grid.appendChild(card);
-  });
-  show('alMore', !!AL.cursor);
+  }
+  const total = Math.max(AL.total, AL.items.length);
+  $('alCount').textContent = !total ? '' : AL.items.length < total ? 'Showing ' + AL.items.length + ' of ' + total + ' photos' : total + (total === 1 ? ' photo' : ' photos');
+  show('alCount', total > 0);
+  show('alMore', AL.next !== null && (AL.failed || !('IntersectionObserver' in window)));     // the button is only a fallback
 }
 async function alLoad(reset) {
   if (AL.busy) return;
-  AL.busy = true;
-  if (reset) { AL.items = []; AL.cursor = null; alRender(); }
+  AL.busy = true; AL.failed = false;
+  if (reset) { AL.items = []; AL.seen = {}; AL.total = 0; AL.next = 0; alRender(true); }
+  if (AL.next === null) { AL.busy = false; return; }
   $('alStatus').textContent = 'Loading…';
   try {
-    const r = await postJSON({ action: 'albumList', token: tokenStored(), cursor: reset ? null : AL.cursor }, 120000);
-    AL.items = AL.items.concat(r.items); AL.cursor = r.nextCursor || null;
+    const r = await postJSON({ action: 'albumList', token: tokenStored(), offset: AL.next, limit: AL.items.length ? ALBUM_NEXT : ALBUM_FIRST }, 120000);
+    r.items.forEach(it => { if (!AL.seen[it.id]) { AL.seen[it.id] = true; AL.items.push(it); } });   // a photo approved meanwhile can shift the pages
+    AL.total = r.total || AL.items.length;
+    AL.next = (r.nextOffset === undefined || r.nextOffset === null) ? null : r.nextOffset;
     $('alStatus').textContent = AL.items.length ? '' : 'No photos yet. Check back soon!';
-  } catch (e) { if (!codeChanged(e)) $('alStatus').textContent = e.message || 'Could not load the album'; }
-  AL.busy = false; alRender();
+  } catch (e) {
+    AL.failed = true;
+    if (!codeChanged(e)) $('alStatus').textContent = (e.message || 'Could not load the album') + ' Tap Load more to try again.';
+  }
+  AL.busy = false; alRender(false); alObserve();
 }
+// Loads the next batch when the end of the grid comes within about one screen of view.
+let alObserver = null;
+function alObserve() {
+  if (!('IntersectionObserver' in window) || AL.next === null) return;
+  if (!alObserver) {
+    alObserver = new IntersectionObserver(entries => {
+      if (entries.some(en => en.isIntersecting) && AL.next !== null && !AL.busy && !AL.failed) alLoad(false);
+    }, { root: $('albumOverlay'), rootMargin: '800px 0px' });
+  }
+  alObserver.disconnect(); alObserver.observe($('alSentinel'));     // observing again makes it check right away
+}
+
+// ---- viewer (album and My uploads): previous / next, swipe, arrow keys, "3 of 210" ----
+const VW = { kind: 'album', list: [], i: 0, busy: false };
+function vlist() { return VW.kind === 'album' ? AL.items : VW.list; }
 function viewerControls(it) {
   const box = $('avControls'); box.textContent = '';
   const mode = settings.downloadMode;
@@ -1474,10 +1532,47 @@ function viewerControls(it) {
     const b = mkBtn('🙋 Request this photo'); b.onclick = () => sendRequest(it, inp.value, b); box.appendChild(b);
   }
 }
-function openViewer(it) {
-  $('avImg').src = it.thumb; $('avStatus').textContent = '';
-  viewerControls(it); show('albumViewer', true);
+function showViewerAt(i) {
+  const list = vlist(), it = list[i];
+  if (!it) return;
+  VW.i = i; $('avImg').src = it.thumb; $('avStatus').textContent = '';
+  if (VW.kind === 'album') viewerControls(it); else myViewerControls(it);
+  const total = VW.kind === 'album' ? Math.max(AL.total, list.length) : list.length;
+  $('avCount').textContent = total > 1 ? (i + 1) + ' of ' + total : '';
+  show('avPrev', i > 0);
+  show('avNext', i < list.length - 1 || (VW.kind === 'album' && AL.next !== null));
+  show('albumViewer', true);
 }
+function openViewer(it) { VW.kind = 'album'; showViewerAt(Math.max(0, AL.items.indexOf(it))); }
+async function viewerStep(d) {
+  if (VW.busy) return;
+  const list = vlist(), j = VW.i + d;
+  if (j < 0) return;
+  if (j < list.length) { showViewerAt(j); return; }
+  if (VW.kind === 'album' && AL.next !== null && d > 0) {            // end of what is loaded: fetch the next batch
+    VW.busy = true; const before = AL.items.length;
+    $('avStatus').textContent = 'Loading…';
+    await alLoad(false);
+    VW.busy = false;
+    if (AL.items.length > before) showViewerAt(j);
+    else $('avStatus').textContent = AL.failed ? 'Could not load more. Try again.' : '';
+  }
+}
+(function () {                                                        // swipe left / right
+  const v = $('albumViewer'); let sx = 0, sy = 0, st = 0;
+  v.addEventListener('touchstart', ev => { const t = ev.changedTouches[0]; sx = t.clientX; sy = t.clientY; st = Date.now(); }, { passive: true });
+  v.addEventListener('touchend', ev => {
+    const t = ev.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+    if (Date.now() - st < 800 && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) viewerStep(dx < 0 ? 1 : -1);
+  }, { passive: true });
+})();
+document.addEventListener('keydown', ev => {
+  if ($('albumViewer').classList.contains('hidden')) return;
+  if (ev.key === 'ArrowRight') viewerStep(1); else if (ev.key === 'ArrowLeft') viewerStep(-1); else if (ev.key === 'Escape') show('albumViewer', false);
+});
+$('avPrev').onclick = () => viewerStep(-1);
+$('avNext').onclick = () => viewerStep(1);
+
 function dataUrlToBlob(u) {
   const i = u.indexOf(','), mime = u.slice(5, u.indexOf(';')), bin = atob(u.slice(i + 1)), arr = new Uint8Array(bin.length);
   for (let k = 0; k < bin.length; k++) arr[k] = bin.charCodeAt(k);
